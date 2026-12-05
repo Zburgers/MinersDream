@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "minersdream-gametest",
+  "version": "1.0.0",
+  "name": "MinersDream GameTests",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": ["com.minersdream.test.MinersDreamGameTests"],
+    "fabric-client-gametest": ["com.minersdream.test.MinersDreamClientTests"]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "minecraft": "26.2",
+    "java": ">=25",
+    "fabric-api": "*",
+    "minersdream": "*"
+  }
+}

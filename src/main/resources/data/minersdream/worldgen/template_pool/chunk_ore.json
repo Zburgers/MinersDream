@@ -1,31 +1,16 @@
 {
-  // More info on template pools can be found here: https://minecraft.gamepedia.com/Custom_world_generation#JSON_format_8
 
-  // Este é o nome do pool de modelos em si. Costumo apenas colocar o caminho do arquivo e o nome do arquivo aqui com modid.
   "name": "minersdream:chunk_ore",
 
-  // Aqui você pode listar quantos arquivos nbt ou recursos colocados para gerar.
-  // Observe que os recursos colocados precisam de um material de entrada de elemento especial.
   "fallback": "minecraft:empty",
 
-  // Here you can list as many nbt files or placed features to spawn.
-  // Do note that placed features needs a special element entry stuff.
   "elements": [
     {
-      //Qual a probabilidade de todos os elementos para este ser escolhido.
       "weight": 1,
       "element": {
 
-        // O Identificador do próprio arquivo nbt da peça da estrutura.
-        // Observe que isso verificará automaticamente a pasta 'structures' do arquivo nbt.
-        // O caminho final seria parecido com 'resources/data/tutorialmod/structures/run_down_house_left_side.nbt'
         "location": "minersdream:chunk_node",
 
-        // Especifica a execução desta lista de processadores json para o arquivo nbt acima ao colocá-lo no mundo
-        // As listas de processador são ótimas para randomizar blocos e fazer com que as estruturas pareçam mais naturais!
-        // Observe que isso verificará automaticamente a pasta 'worldgen/processor_list' para o arquivo json.
-        // O caminho final seria parecido com 'resources/data/tutorialmod/worldgen/processor_list/randomize_stonebrick.json'
-        // minecraft:empty remove a necessidade de criar um randomizer
         "processors": "minersdream:randomize_stonebrick",
         "projection": "rigid",
         "element_type": "minecraft:single_pool_element"

@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "minersdream:item/gold_resource_node"
+  }
+}

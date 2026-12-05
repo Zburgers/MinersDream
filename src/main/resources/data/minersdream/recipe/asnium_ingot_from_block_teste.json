@@ -1,0 +1,8 @@
+{
+  "type": "minersdream:block_teste",
+  "ingredient": "minersdream:raw_asnium",
+  "result": {
+    "id": "minersdream:asnium_ingot",
+    "count": 4
+  }
+}

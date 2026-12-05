@@ -1,0 +1,11 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_deepslate_asnium_ore": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {"items": [{"items": "minersdream:deepslate_asnium_ore"}]}
+    }
+  },
+  "requirements": [["has_deepslate_asnium_ore"]],
+  "rewards": {"recipes": ["minecraft:asnium_ingot_from_blasting_deepslate_asnium_ore"]}
+}

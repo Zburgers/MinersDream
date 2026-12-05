@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "minersdream:item/coal_resource_node"
+  }
+}

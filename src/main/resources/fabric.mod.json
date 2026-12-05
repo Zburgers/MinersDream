@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "minersdream",
+  "version": "${version}",
+  "name": "Miners Dreams",
+  "description": "Mining machines, resource nodes, tools, and smelting equipment.",
+  "authors": ["Player_rs", "Reavik", "HarryKaray"],
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.minersdream.MinersDream"],
+    "client": ["com.minersdream.client.MinersDreamClient"],
+    "jei_mod_plugin": ["com.minersdream.client.compat.JeiIntegration"]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "minecraft": "~26.2",
+    "java": ">=25",
+    "fabric-api": "*",
+    "geckolib": ">=5.5.8"
+  }
+}

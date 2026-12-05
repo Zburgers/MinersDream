@@ -1,0 +1,11 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_asnium_ingot": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {"items": [{"items": "minersdream:asnium_ingot"}]}
+    }
+  },
+  "requirements": [["has_asnium_ingot"]],
+  "rewards": {"recipes": ["minersdream:asnium_block"]}
+}

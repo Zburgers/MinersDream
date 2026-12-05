@@ -1,0 +1,8 @@
+{
+  "type": "minersdream:miner_mk1",
+  "ingredient": "minersdream:emerald_resource_node",
+  "result": {
+    "id": "minecraft:emerald",
+    "count": 1
+  }
+}

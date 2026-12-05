@@ -1,0 +1,8 @@
+{
+  "type": "minersdream:miner_mk1",
+  "ingredient": "minersdream:gold_resource_node",
+  "result": {
+    "id": "minecraft:raw_gold",
+    "count": 1
+  }
+}

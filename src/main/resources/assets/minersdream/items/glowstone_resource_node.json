@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "minersdream:item/glowstone_resource_node"
+  }
+}

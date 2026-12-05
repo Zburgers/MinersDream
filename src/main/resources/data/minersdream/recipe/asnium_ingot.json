@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": ["minersdream:asnium_block"],
+  "result": {
+    "id": "minersdream:asnium_ingot",
+    "count": 9
+  }
+}

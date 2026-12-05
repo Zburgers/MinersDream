@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": ["III", "III", "III"],
+  "key": {
+    "I": "minersdream:asnium_ingot"
+  },
+  "result": {
+    "id": "minersdream:asnium_block"
+  }
+}

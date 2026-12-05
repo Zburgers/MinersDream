@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:blasting",
+  "category": "misc",
+  "group": "asnium_ingot",
+  "ingredient": "minersdream:raw_asnium",
+  "result": {"id": "minersdream:asnium_ingot"},
+  "experience": 1.2,
+  "cookingtime": 100
+}

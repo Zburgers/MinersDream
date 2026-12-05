@@ -1,0 +1,8 @@
+{
+  "type": "minersdream:miner_mk1",
+  "ingredient": "minersdream:flint_resource_node",
+  "result": {
+    "id": "minecraft:flint",
+    "count": 1
+  }
+}

@@ -1,43 +1,20 @@
 {
-  // As listas de processadores executarão um processador para cada bloco colocado pelo arquivo nbt.
-  // O bloco resultante da lista de processadores é o bloco que realmente é colocado no mundo.
   "processors": [
-    // A single Rule processor for this list.
     {
       "processor_type": "minecraft:rule",
 
-      // As regras para este processador de regras usar
       "rules": [
         {
-          // O bloco a ser procurado no arquivo nbt
-          // Isso tem 50% de chance de permitir que o bloco de tijolos de pedra encontrado seja substituído
           "input_predicate": {
             "block": "minecraft:andesite",
             "probability": 0.5,
             "predicate_type": "minecraft:random_block_match"
           },
-          // Isso é sempre verdade
-          // As estradas da vila têm esta parte procurando água para que as estradas possam ser substituídas por tábuas de carvalho
           "location_predicate": {
             "predicate_type": "minecraft:always_true"
           },
-          // O bloco real a ser colocado se as condições acima retornarem true
           "output_state": {
             "Name": "minersdream:flint_resource_node"
-          }
-        },
-        //Remover esse depois \|/
-        {
-          "input_predicate": {
-            "block": "minecraft:gold_block",
-            "probability": 1,
-            "predicate_type": "minecraft:random_block_match"
-          },
-          "location_predicate": {
-            "predicate_type": "minecraft:always_true"
-          },
-          "output_state": {
-            "Name": "minecraft:red_wool"
           }
         },
         {

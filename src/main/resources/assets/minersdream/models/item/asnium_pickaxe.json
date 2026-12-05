@@ -2,7 +2,8 @@
 	"credit": "Made with Blockbench",
 	"textures": {
 		"2": "minersdream:block/asnium_block",
-		"3": "minecraft:block/obsidian"
+		"3": "minecraft:block/obsidian",
+		"particle": "minersdream:block/asnium_block"
 	},
 	"elements": [
 		{
