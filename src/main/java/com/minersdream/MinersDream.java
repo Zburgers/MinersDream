@@ -3,7 +3,6 @@ package com.minersdream;
 import com.minersdream.block.ModContent;
 import com.minersdream.recipe.ModRecipes;
 import com.minersdream.loot.ModLoot;
-import com.minersdream.worldgen.ModWorldgen;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -23,7 +22,6 @@ public final class MinersDream implements ModInitializer {
         ModContent.register();
         ModRecipes.register();
         ModLoot.register();
-        ModWorldgen.register();
         TAB = Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB,
                 id("minersdream"), CreativeModeTab.builder(CreativeModeTab.Row.TOP, 0)
                         .title(Component.translatable("itemGroup.minersdream"))

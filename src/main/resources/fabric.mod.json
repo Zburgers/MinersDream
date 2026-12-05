@@ -5,6 +5,9 @@
   "name": "Miners Dreams",
   "description": "Mining machines, resource nodes, tools, and smelting equipment.",
   "authors": ["Player_rs", "Reavik", "HarryKaray"],
+  "contact": {
+    "sources": "https://github.com/Zburgers/MinersDream"
+  },
   "environment": "*",
   "entrypoints": {
     "main": ["com.minersdream.MinersDream"],
@@ -15,7 +18,6 @@
     "fabricloader": ">=0.19.3",
     "minecraft": "~26.2",
     "java": ">=25",
-    "fabric-api": "*",
-    "geckolib": ">=5.5.8"
+    "fabric-api": "*"
   }
 }

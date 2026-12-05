@@ -42,6 +42,7 @@
   "block.minersdream.horizontal_conveior": "Horizontal conveyor",
   "block.minersdream.coner_conveior": "Conner conveyor",
   "block.minersdream.vertical_conveior": "Vertical conveyor",
+  "tooltip.minersdream.fence_vertical": "A vertical fence segment",
   "block.minersdream.block_teste": "Decanter",
   "tooltip.minersdream.block_teste": "No one know what this block is for",
   "block.minersdream.fence": "Carbone fiber fence",

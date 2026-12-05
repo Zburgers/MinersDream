@@ -23,11 +23,14 @@ import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.item.ItemStack;
@@ -74,7 +77,7 @@ public final class ModMachines {
     private static MenuType<MachineMenu> registerMenu(String name, Kind kind) {
         return Registry.register(BuiltInRegistries.MENU, MinersDream.id(name),
                 new MenuType<>((id, inventory) -> new MachineMenu(menuTypeFor(kind), id, inventory,
-                        new SimpleContainer(5), kind), FeatureFlags.DEFAULT_FLAGS));
+                        new SimpleContainer(5), kind, new SimpleContainerData(2)), FeatureFlags.DEFAULT_FLAGS));
     }
 
     private static MenuType<MachineMenu> menuTypeFor(Kind kind) {
@@ -117,17 +120,20 @@ public final class ModMachines {
         }
     }
 
-    public abstract static class MachineEntity extends BlockEntity implements Container, MenuProvider {
+    public abstract static class MachineEntity extends BlockEntity implements WorldlyContainer, MenuProvider {
         private static final TagKey<net.minecraft.world.level.block.Block> RESOURCE_NODES =
                 TagKey.create(Registries.BLOCK, MinersDream.id("resource_nodes"));
         private static final TagKey<Item> CONVEYOR_BELTS = TagKey.create(Registries.ITEM, MinersDream.id("conveyor_belt"));
         protected final Kind kind;
-        private final NonNullList<ItemStack> items = NonNullList.withSize(5, ItemStack.EMPTY);
+        private final NonNullList<ItemStack> items;
         private int progress;
+        private int maxProgress;
 
         protected MachineEntity(BlockEntityType<?> type, BlockPos pos, BlockState state, Kind kind) {
             super(type, pos, state);
             this.kind = kind;
+            this.items = NonNullList.withSize(kind == Kind.SMELTER ? 5 : 4, ItemStack.EMPTY);
+            this.maxProgress = kind == Kind.DECANTER ? 73 : 180;
         }
 
         @Override protected void saveAdditional(ValueOutput output) {
@@ -158,16 +164,36 @@ public final class ModMachines {
         @Override public void setItem(int slot, ItemStack stack) {
             if (slot < 0 || slot >= items.size()) return;
             items.set(slot, stack);
-            if (stack.getCount() > getMaxStackSize()) stack.setCount(getMaxStackSize());
+            int maxStackSize = getMaxStackSize(stack);
+            if (stack.getCount() > maxStackSize) stack.setCount(maxStackSize);
             setChanged();
         }
-        @Override public void clearContent() { items.clear(); items.addAll(NonNullList.withSize(5, ItemStack.EMPTY)); setChanged(); }
-        @Override public boolean canPlaceItem(int slot, ItemStack stack) {
-            if (kind == Kind.SMELTER) return slot != 0 && (slot == 4 || (slot >= 1 && slot <= 3 && stack.is(ModContent.item("overclock"))));
-            if (kind == Kind.MINER) return slot >= 1 && slot <= 3 && stack.is(ModContent.item("overclock"));
-            return slot != 3 && (slot == 1 || slot == 0 || slot == 2);
+        @Override public void clearContent() {
+            for (int slot = 0; slot < items.size(); slot++) items.set(slot, ItemStack.EMPTY);
+            setChanged();
         }
+        @Override public boolean canPlaceItem(int slot, ItemStack stack) {
+            return MachineMenu.canPlaceInMachine(kind, slot, stack);
+        }
+        @Override public int[] getSlotsForFace(Direction direction) {
+            return java.util.stream.IntStream.range(0, getContainerSize()).toArray();
+        }
+        @Override public boolean canPlaceItemThroughFace(int slot, ItemStack stack, Direction direction) {
+            return slot >= 0 && slot < getContainerSize();
+        }
+        @Override public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction direction) { return true; }
         @Override public boolean stillValid(Player player) { return Container.stillValidBlockEntity(this, player); }
+
+        private ContainerData progressData() {
+            return new ContainerData() {
+                @Override public int get(int index) { return index == 0 ? progress : maxProgress; }
+                @Override public void set(int index, int value) {
+                    if (index == 0) progress = value;
+                    else if (index == 1) maxProgress = value;
+                }
+                @Override public int getCount() { return 2; }
+            };
+        }
 
         @Override public Component getDisplayName() {
             return Component.translatable(switch (kind) {
@@ -178,7 +204,7 @@ public final class ModMachines {
         }
 
         @Override public AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
-            return new MachineMenu(menuTypeFor(kind), id, inventory, this, kind);
+            return new MachineMenu(menuTypeFor(kind), id, inventory, this, kind, progressData());
         }
 
         private boolean craftDecanter(ServerLevel level) {
@@ -194,7 +220,8 @@ public final class ModMachines {
                 progress = 0;
                 return false;
             }
-            if (++progress < 72) return false;
+            maxProgress = 73;
+            if (++progress < maxProgress) { setChanged(); return false; }
             ItemStack result = match.get().value().assemble(new SingleRecipeInput(items.get(1)));
             addOutput(3, result);
             items.get(0).shrink(1);
@@ -216,6 +243,7 @@ public final class ModMachines {
             for (int slot = 1; slot <= 3; slot++) {
                 if (items.get(slot).is(ModContent.item("overclock"))) duration = Math.max(1, duration / 2);
             }
+            maxProgress = duration;
             if (++progress < duration) { setChanged(); return false; }
             if (!routeMinerOutput(level, result)) { progress = 0; return false; }
             progress = 0;
@@ -316,6 +344,7 @@ public final class ModMachines {
             for (int slot = firstUpgrade; slot <= lastUpgrade; slot++) {
                 if (items.get(slot).is(ModContent.item("overclock"))) duration = Math.max(1, duration / 2);
             }
+            maxProgress = duration;
             if (++progress < duration) { setChanged(); return false; }
             addOutput(output, result);
             ingredient.shrink(1);
@@ -348,27 +377,30 @@ public final class ModMachines {
     public static final class MachineMenu extends AbstractContainerMenu {
         private final Container container;
         private final Kind kind;
+        private final ContainerData data;
 
-        public MachineMenu(MenuType<?> type, int id, Inventory inventory, Container container, Kind kind) {
+        public MachineMenu(MenuType<?> type, int id, Inventory inventory, Container container, Kind kind, ContainerData data) {
             super(type, id);
             this.container = container;
             this.kind = kind;
+            this.data = data;
+            checkContainerDataCount(data, 2);
             if (kind == Kind.DECANTER) {
-                addSlot(new Slot(container, 0, 34, 40));
-                addSlot(new Slot(container, 1, 57, 18));
-                addSlot(new Slot(container, 2, 103, 18));
-                addSlot(new Slot(container, 3, 80, 60));
+                addSlot(new MachineSlot(container, kind, 0, 34, 40));
+                addSlot(new MachineSlot(container, kind, 1, 57, 18));
+                addSlot(new MachineSlot(container, kind, 2, 103, 18));
+                addSlot(new MachineSlot(container, kind, 3, 80, 60));
             } else if (kind == Kind.MINER) {
-                addSlot(new Slot(container, 0, 94, 45));
-                addSlot(new Slot(container, 1, 73, 91));
-                addSlot(new Slot(container, 2, 107, 91));
-                addSlot(new Slot(container, 3, 141, 91));
+                addSlot(new MachineSlot(container, kind, 0, 94, 45));
+                addSlot(new MachineSlot(container, kind, 1, 73, 91));
+                addSlot(new MachineSlot(container, kind, 2, 107, 91));
+                addSlot(new MachineSlot(container, kind, 3, 141, 91));
             } else {
-                addSlot(new Slot(container, 0, 116, 33));
-                addSlot(new Slot(container, 1, 73, 89));
-                addSlot(new Slot(container, 2, 107, 89));
-                addSlot(new Slot(container, 3, 141, 89));
-                addSlot(new Slot(container, 4, 28, 33));
+                addSlot(new MachineSlot(container, kind, 0, 116, 33));
+                addSlot(new MachineSlot(container, kind, 1, 73, 89));
+                addSlot(new MachineSlot(container, kind, 2, 107, 89));
+                addSlot(new MachineSlot(container, kind, 3, 141, 89));
+                addSlot(new MachineSlot(container, kind, 4, 28, 33));
             }
             int inventoryY = switch (kind) {
                 case DECANTER -> 86;
@@ -388,12 +420,80 @@ public final class ModMachines {
             for (int column = 0; column < 9; column++) {
                 addSlot(new Slot(inventory, column, 8 + column * 18, hotbarY));
             }
+            addDataSlots(data);
         }
 
-        @Override public ItemStack quickMoveStack(Player player, int index) { return ItemStack.EMPTY; }
+        @Override public ItemStack quickMoveStack(Player player, int index) {
+            if (index < 0 || index >= slots.size()) return ItemStack.EMPTY;
+            Slot sourceSlot = slots.get(index);
+            if (!sourceSlot.hasItem()) return ItemStack.EMPTY;
+            ItemStack sourceStack = sourceSlot.getItem();
+            ItemStack original = sourceStack.copy();
+            int machineSlotCount = kind == Kind.SMELTER ? 5 : 4;
+            boolean moved = index < machineSlotCount
+                    ? moveItemStackTo(sourceStack, machineSlotCount, slots.size(), true)
+                    : moveItemStackTo(sourceStack, 0, machineSlotCount, false);
+            if (!moved) return ItemStack.EMPTY;
+            if (sourceStack.isEmpty()) sourceSlot.set(ItemStack.EMPTY);
+            else sourceSlot.setChanged();
+            sourceSlot.onTake(player, sourceStack);
+            return original;
+        }
         @Override public boolean stillValid(Player player) {
             return !(container instanceof BlockEntity blockEntity) || Container.stillValidBlockEntity(blockEntity, player);
         }
         public Kind kind() { return kind; }
+        public boolean isCrafting() { return data.get(0) > 0; }
+        public int progress() { return data.get(0); }
+        public int scaledProgress() {
+            int maximum = data.get(1);
+            return maximum <= 0 ? 0 : Math.max(0, Math.min(26, data.get(0) * 26 / maximum));
+        }
+
+        private static boolean canPlaceInMachine(Kind kind, int slot, ItemStack stack) {
+            if (stack.isEmpty()) return false;
+            return switch (kind) {
+                case DECANTER -> switch (slot) {
+                    case 0 -> {
+                        var potion = stack.get(net.minecraft.core.component.DataComponents.POTION_CONTENTS);
+                        yield potion != null && potion.is(net.minecraft.world.item.alchemy.Potions.WATER);
+                    }
+                    case 1 -> stack.is(ModContent.item("raw_asnium"));
+                    case 2 -> stack.is(ModContent.item("asnium_pickaxe"));
+                    default -> false;
+                };
+                case MINER -> slot >= 1 && slot <= 3 && stack.is(ModContent.item("overclock"));
+                case SMELTER -> (slot >= 1 && slot <= 3 && stack.is(ModContent.item("overclock")))
+                        || (slot == 4 && stack.is(Items.RAW_IRON));
+            };
+        }
+
+        private static boolean isUpgradeSlot(Kind kind, int slot) {
+            return (kind == Kind.MINER || kind == Kind.SMELTER) && slot >= 1 && slot <= 3;
+        }
+
+        private static boolean isResultSlot(Kind kind, int slot) {
+            return (kind == Kind.DECANTER && slot == 3) || (kind != Kind.DECANTER && slot == 0);
+        }
+
+        private static final class MachineSlot extends Slot {
+            private final Kind kind;
+            private final int machineIndex;
+
+            private MachineSlot(Container container, Kind kind, int index, int x, int y) {
+                super(container, index, x, y);
+                this.kind = kind;
+                this.machineIndex = index;
+            }
+
+            @Override public boolean mayPlace(ItemStack stack) {
+                return !isResultSlot(kind, machineIndex) && canPlaceInMachine(kind, machineIndex, stack)
+                        && super.mayPlace(stack);
+            }
+
+            @Override public int getMaxStackSize(ItemStack stack) {
+                return isUpgradeSlot(kind, machineIndex) ? 1 : super.getMaxStackSize(stack);
+            }
+        }
     }
 }

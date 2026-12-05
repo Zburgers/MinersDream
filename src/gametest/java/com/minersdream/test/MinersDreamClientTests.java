@@ -16,18 +16,48 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 
 public final class MinersDreamClientTests implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
         try (var singleplayer = context.worldBuilder().setUseConsistentSettings(true).create()) {
             context.waitFor(client -> client.player != null && client.level != null);
+            captureResourceNodeStructure(context, singleplayer);
             verifyScreen(context, singleplayer, ModMachines.Kind.DECANTER, "minersdream-decanter-screen");
             verifyScreen(context, singleplayer, ModMachines.Kind.MINER, "minersdream-miner-screen");
             verifyScreen(context, singleplayer, ModMachines.Kind.SMELTER, "minersdream-smelter-screen");
+            verifyLocatorCooldown(singleplayer);
         } catch (Exception exception) {
             throw new RuntimeException(exception);
         }
+    }
+
+    private static void captureResourceNodeStructure(ClientGameTestContext context, TestSingleplayerContext singleplayer) throws Exception {
+        singleplayer.getServer().computeOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            ServerLevel level = (ServerLevel) player.level();
+            var template = level.getStructureManager().get(com.minersdream.MinersDream.id("chunk_node"))
+                    .orElseThrow(() -> new AssertionError("Resource node structure template should be loaded"));
+            var processors = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.PROCESSOR_LIST)
+                    .getOrThrow(net.minecraft.resources.ResourceKey.create(
+                            net.minecraft.core.registries.Registries.PROCESSOR_LIST,
+                            com.minersdream.MinersDream.id("randomize_stonebrick"))).value().list();
+            StructurePlaceSettings placementSettings = new StructurePlaceSettings().setIgnoreEntities(true);
+            processors.forEach(placementSettings::addProcessor);
+            BlockPos origin = new BlockPos(8, 90, 8);
+            boolean placed = template.placeInWorld(level, origin, origin, placementSettings,
+                    level.getRandom(), Block.UPDATE_ALL);
+            if (!placed) throw new AssertionError("Resource node structure template should place in the client test world");
+            var size = template.getSize();
+            player.setPos(origin.getX() + size.getX() / 2.0, origin.getY() + Math.max(2, size.getY() / 2.0),
+                    origin.getZ() + size.getZ() + 14);
+            player.setYRot(180.0F);
+            player.setXRot(10.0F);
+            return null;
+        });
+        context.waitTicks(5);
+        context.takeScreenshot("minersdream-resource-node-structure");
     }
 
     private static void verifyScreen(ClientGameTestContext context, TestSingleplayerContext singleplayer,
@@ -39,6 +69,8 @@ public final class MinersDreamClientTests implements FabricClientGameTest {
             BlockPos blockPos;
             if (kind == ModMachines.Kind.MINER) {
                 level.setBlock(rootPos, ModContent.block("miner_mk1").defaultBlockState(), Block.UPDATE_ALL);
+                ModContent.block("miner_mk1").setPlacedBy(level, rootPos, level.getBlockState(rootPos), player,
+                        new ItemStack(ModContent.block("miner_mk1").asItem()));
                 blockPos = rootPos.above();
             } else {
                 String block = kind == ModMachines.Kind.DECANTER ? "block_teste" : "furnace_smelter";
@@ -85,7 +117,15 @@ public final class MinersDreamClientTests implements FabricClientGameTest {
             clickMenuSlot(singleplayer, 1);
             clickMenuSlot(singleplayer, 6);
             clickMenuSlot(singleplayer, 2);
-            context.waitTicks(73);
+            context.waitTicks(30);
+            context.runOnClient(client -> {
+                if (!(client.player.containerMenu instanceof ModMachines.MachineMenu menu)
+                        || menu.kind() != ModMachines.Kind.DECANTER || !menu.isCrafting() || menu.scaledProgress() <= 0) {
+                    throw new AssertionError("Decanter progress should be synced to the client before the progress screenshot");
+                }
+            });
+            context.takeScreenshot("minersdream-decanter-progress");
+            context.waitTicks(43);
             int output = singleplayer.getServer().computeOnServer(server ->
                     ((ModMachines.MachineEntity) server.overworld().getBlockEntity(machinePos)).getItem(3).getCount());
             if (output != 4) throw new AssertionError("Decanter GUI should produce four Asnium ingots, found " + output);
@@ -103,6 +143,30 @@ public final class MinersDreamClientTests implements FabricClientGameTest {
         }
 
         context.takeScreenshot(screenshot);
+    }
+
+    private static void verifyLocatorCooldown(TestSingleplayerContext singleplayer) throws Exception {
+        singleplayer.getServer().computeOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            ServerLevel level = (ServerLevel) player.level();
+            BlockPos node = player.blockPosition().offset(2, 0, 0);
+            level.setBlock(node, ModContent.block("iron_resource_node").defaultBlockState(), Block.UPDATE_ALL);
+            ItemStack rod = new ItemStack(ModContent.item("locate_rod"));
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, rod);
+            var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(node),
+                    net.minecraft.core.Direction.UP, node, false);
+            var first = ModContent.item("locate_rod").useOn(new net.minecraft.world.item.context.UseOnContext(
+                    player, net.minecraft.world.InteractionHand.MAIN_HAND, hit));
+            if (!first.consumesAction() || !player.getCooldowns().isOnCooldown(rod)) {
+                throw new AssertionError("A real player locator use should start its cooldown");
+            }
+            var second = ModContent.item("locate_rod").useOn(new net.minecraft.world.item.context.UseOnContext(
+                    player, net.minecraft.world.InteractionHand.MAIN_HAND, hit));
+            if (second != net.minecraft.world.InteractionResult.PASS) {
+                throw new AssertionError("A second locator use should be blocked during its cooldown");
+            }
+            return null;
+        });
     }
 
     private static void clickMenuSlot(TestSingleplayerContext singleplayer, int slot) throws Exception {

@@ -12,6 +12,7 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.ToolMaterial;
 import net.minecraft.world.item.component.Tool;
@@ -30,6 +31,7 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.Level;
@@ -73,8 +75,12 @@ public final class ModContent {
             if (name.equals("asnium_lamp")) block = new LampBlock(properties);
             else if (name.equals("asphalt")) block = new AsphaltBlock(properties);
             else if (name.equals("miner_mk1")) block = new MinerBaseBlock(properties);
-            else if (DIRECTIONAL.contains(name)) block = machineKind(name) != null
-                    ? new MachineBlock(properties, machineKind(name)) : new FacingBlock(properties);
+            else if (name.equals("horizontal_conveior")) block = new ConveyorBlock(properties, name);
+            else if (name.equals("diagonal_conveior")) block = new ConveyorBlock(properties, name);
+            else if (name.equals("coner_conveior")) block = new ConveyorBlock(properties, name);
+            else if (machineKind(name) != null) block = new MachineBlock(properties, machineKind(name));
+            else if (DIRECTIONAL.contains(name)) block = new ShapedFacingBlock(properties, name);
+            else if (name.equals("overclock")) block = new ShapedBlock(properties, name);
             else block = new Block(properties);
             Registry.register(BuiltInRegistries.BLOCK, MinersDream.id(name), block);
             BLOCKS.put(name, block);
@@ -86,15 +92,21 @@ public final class ModContent {
         registerItem("asnium_ingot", new Item.Properties().rarity(Rarity.RARE));
         registerItem("raw_asnium", new Item.Properties());
         Item.Properties pickaxeProperties = new Item.Properties().pickaxe(
-                new ToolMaterial(net.minecraft.tags.BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 2652, 14.0F, 0.0F, 44,
-                        net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, MinersDream.id("gems"))), 10.0F, -2.4F);
+                new ToolMaterial(net.minecraft.tags.BlockTags.INCORRECT_FOR_DIAMOND_TOOL, 2652, 14.0F, 10.0F, 44,
+                        net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM,
+                                MinersDream.id("asnium_pickaxe_repairs"))), 1.0F, 1.0F);
         registerItem("asnium_pickaxe", pickaxeProperties,
-                new AsniumPickaxeItem(pickaxeProperties.setId(MinersDream.itemKey("asnium_pickaxe"))));
-        Item.Properties locatorProperties = new Item.Properties().setId(MinersDream.itemKey("locate_rod"));
+                new AsniumPickaxeItem(pickaxeProperties.rarity(Rarity.EPIC).setId(MinersDream.itemKey("asnium_pickaxe"))));
+        Item.Properties locatorProperties = new Item.Properties().rarity(Rarity.RARE).durability(250)
+                .setId(MinersDream.itemKey("locate_rod"));
         registerItem("locate_rod", locatorProperties, new LocateRodItem(locatorProperties));
-        registerItem("beryl_nut", food(4, 0.3F, new net.minecraft.world.effect.MobEffectInstance(MobEffects.HEALTH_BOOST, 6000, 1)));
-        registerItem("paleberry", food(4, 0.8F, new net.minecraft.world.effect.MobEffectInstance(MobEffects.LUCK, 6000, 0)));
-        registerItem("coal", new Item.Properties());
+        registerItem("beryl_nut", food(4, 0.3F,
+                new net.minecraft.world.effect.MobEffectInstance(MobEffects.HEALTH_BOOST, 6000, 1))
+                .rarity(Rarity.UNCOMMON).stacksTo(99));
+        registerItem("paleberry", food(4, 0.3F,
+                new net.minecraft.world.effect.MobEffectInstance(MobEffects.HEALTH_BOOST, 6000, 1))
+                .rarity(Rarity.UNCOMMON).stacksTo(99));
+        registerItem("coal", new Item.Properties().rarity(Rarity.UNCOMMON));
         FuelValueEvents.BUILD.register((values, context) -> values.add(item("coal"), 6400));
         ModMachines.register();
     }
@@ -102,12 +114,28 @@ public final class ModContent {
     private static BlockBehaviour.Properties blockProperties(String name) {
         Block template = name.equals("deepslate_asnium_ore") ? Blocks.DEEPSLATE
                 : name.endsWith("_ore") || name.endsWith("_resource_node") ? Blocks.DEEPSLATE : Blocks.STONE;
-        float strength = name.endsWith("_resource_node") ? 10.0F : name.equals("asphalt") ? 1.0F : 2.0F;
+        float strength = switch (name) {
+            case "block_teste", "fence", "fence_vertical" -> 0.1F;
+            case "foundation" -> 0.7F;
+            case "asphalt", "asnium_lamp" -> 1.0F;
+            case "miner_zero", "miner_mk1", "overclock", "horizontal_conveior", "diagonal_conveior", "coner_conveior" -> 1.5F;
+            default -> name.endsWith("_resource_node") || name.startsWith("miner_mk1_") || name.startsWith("furnace_")
+                    ? 10.0F : 2.0F;
+        };
         BlockBehaviour.Properties properties = BlockBehaviour.Properties.ofFullCopy(template).strength(strength);
         if (name.endsWith("_resource_node") || name.endsWith("_ore") || name.equals("asnium_block")
-                || name.equals("miner_zero") || name.equals("miner_mk1") || name.equals("foundation")) {
+                || name.equals("asphalt") || name.equals("asnium_lamp") || name.equals("miner_zero")
+                || name.equals("foundation")) {
             properties.requiresCorrectToolForDrops();
         }
+        if (name.equals("asnium_lamp")) properties.lightLevel(state -> state.getValue(BlockStateProperties.LIT) ? 15 : 0);
+        else if (name.equals("glowstone_resource_node")) properties.lightLevel(state -> 10);
+        else if (name.endsWith("_resource_node") || name.startsWith("miner_mk1_") || name.startsWith("furnace_"))
+            properties.lightLevel(state -> 1);
+        else if (name.equals("overclock")) properties.lightLevel(state -> 6);
+        if (List.of("block_teste", "fence", "fence_vertical", "miner_zero", "miner_mk1", "overclock")
+                .contains(name) || name.startsWith("miner_mk1_") || name.startsWith("furnace_")
+                || name.endsWith("_conveior")) properties.noOcclusion();
         return properties.setId(MinersDream.blockKey(name));
     }
 
@@ -201,9 +229,9 @@ public final class ModContent {
         }
 
         @Override
-        protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
-            super.onPlace(state, level, pos, oldState, movedByPiston);
-            if (level.isClientSide() || oldState.is(this)) return;
+        public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
+            super.setPlacedBy(level, pos, state, placer, stack);
+            if (level.isClientSide() || !(placer instanceof Player)) return;
 
             Direction facing = state.getValue(FACING);
             Direction back;
@@ -225,6 +253,12 @@ public final class ModContent {
             level.setBlock(pos, ModContent.block("miner_mk1_broca").defaultBlockState().setValue(FACING, facing), Block.UPDATE_ALL);
         }
 
+        @Override
+        protected net.minecraft.world.phys.shapes.VoxelShape getShape(BlockState state,
+                net.minecraft.world.level.BlockGetter level, BlockPos pos, net.minecraft.world.phys.shapes.CollisionContext context) {
+            return ModBlockShapes.get("miner_mk1", state);
+        }
+
         private static void placeFacingPart(Level level, BlockPos pos, String id, Direction facing) {
             if (level.getBlockState(pos).isAir()) {
                 level.setBlock(pos, ModContent.block(id).defaultBlockState().setValue(FACING, facing), Block.UPDATE_ALL);
@@ -237,6 +271,13 @@ public final class ModContent {
         MachineBlock(BlockBehaviour.Properties properties, ModMachines.Kind kind) { super(properties); this.kind = kind; }
         @Override
         public BlockEntity newBlockEntity(BlockPos pos, BlockState state) { return ModMachines.newEntity(kind, pos, state); }
+        @Override
+        protected net.minecraft.world.phys.shapes.VoxelShape getShape(BlockState state,
+                net.minecraft.world.level.BlockGetter level, BlockPos pos, net.minecraft.world.phys.shapes.CollisionContext context) {
+            return kind == ModMachines.Kind.DECANTER || kind == ModMachines.Kind.MINER
+                    ? ModBlockShapes.get(kind == ModMachines.Kind.DECANTER ? "block_teste" : "miner_mk1_motor", state)
+                    : super.getShape(state, level, pos, context);
+        }
         @Override
         public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
             if (level.isClientSide() || type != ModMachines.entityType(kind)) return null;
@@ -251,6 +292,86 @@ public final class ModContent {
             BlockEntity entity = level.getBlockEntity(pos);
             if (entity instanceof MenuProvider provider && player instanceof ServerPlayer serverPlayer) serverPlayer.openMenu(provider);
             return InteractionResult.SUCCESS;
+        }
+    }
+
+    private static class ShapedFacingBlock extends FacingBlock {
+        private final String name;
+        ShapedFacingBlock(BlockBehaviour.Properties properties, String name) { super(properties); this.name = name; }
+        @Override
+        protected com.mojang.serialization.MapCodec<? extends HorizontalDirectionalBlock> codec() {
+            return BlockBehaviour.simpleCodec(p -> new ShapedFacingBlock(p, name));
+        }
+        @Override
+        protected net.minecraft.world.phys.shapes.VoxelShape getShape(BlockState state,
+                net.minecraft.world.level.BlockGetter level, BlockPos pos, net.minecraft.world.phys.shapes.CollisionContext context) {
+            return ModBlockShapes.get(name, state);
+        }
+    }
+
+    private static final class ShapedBlock extends Block {
+        private final String name;
+        ShapedBlock(BlockBehaviour.Properties properties, String name) { super(properties); this.name = name; }
+        @Override
+        protected net.minecraft.world.phys.shapes.VoxelShape getShape(BlockState state,
+                net.minecraft.world.level.BlockGetter level, BlockPos pos, net.minecraft.world.phys.shapes.CollisionContext context) {
+            return ModBlockShapes.get(name, state);
+        }
+        @Override
+        protected com.mojang.serialization.MapCodec<? extends Block> codec() { return BlockBehaviour.simpleCodec(p -> new ShapedBlock(p, name)); }
+    }
+
+    private static final class ConveyorBlock extends FacingBlock {
+        private final String name;
+        ConveyorBlock(BlockBehaviour.Properties properties, String name) { super(properties); this.name = name; }
+        @Override
+        protected net.minecraft.world.phys.shapes.VoxelShape getShape(BlockState state,
+                net.minecraft.world.level.BlockGetter level, BlockPos pos, net.minecraft.world.phys.shapes.CollisionContext context) {
+            return ModBlockShapes.get(name, state);
+        }
+        @Override
+        protected com.mojang.serialization.MapCodec<? extends HorizontalDirectionalBlock> codec() {
+            return BlockBehaviour.simpleCodec(p -> new ConveyorBlock(p, name));
+        }
+        @Override
+        public void stepOn(Level level, BlockPos pos, BlockState state, Entity entity) {
+            if (level.isClientSide() || !(entity instanceof ItemEntity item)) {
+                super.stepOn(level, pos, state, entity);
+                return;
+            }
+
+            Direction facing = state.getValue(FACING);
+            entity.setXRot(0.0F);
+            entity.setYRot(0.0F);
+            item.setPickUpDelay(10);
+            double x = entity.getX();
+            double y = entity.getY();
+            double z = entity.getZ();
+            if (name.equals("horizontal_conveior")) {
+                switch (facing) {
+                    case EAST -> { entity.setPos(x, y, pos.getZ() + 0.5); entity.push(0.01, 0, 0); }
+                    case SOUTH -> { entity.setPos(pos.getX() + 0.5, y, z); entity.push(0, 0, 0.01); }
+                    case WEST -> { entity.setPos(x, y, pos.getZ() + 0.5); entity.push(-0.01, 0, 0); }
+                    default -> { entity.setPos(pos.getX() + 0.5, y, z); entity.push(0, 0, -0.01); }
+                }
+            } else if (name.equals("diagonal_conveior")) {
+                switch (facing) {
+                    case EAST -> entity.setPos(x - 0.25, y + 0.25, pos.getZ() + 0.5);
+                    case SOUTH -> entity.setPos(pos.getX() + 0.5, y + 0.25, z - 0.25);
+                    case WEST -> entity.setPos(x + 0.25, y + 0.25, pos.getZ() + 0.5);
+                    default -> entity.setPos(pos.getX() + 0.5, y + 0.25, z + 0.25);
+                }
+            } else {
+                double centerX = pos.getX() + 0.5;
+                double centerZ = pos.getZ() + 0.5;
+                switch (facing) {
+                    case EAST -> { if (z < centerZ) entity.push(0, 0, 0.01); else entity.push(0.01, 0, 0); }
+                    case SOUTH -> { if (x < centerX) entity.push(0, 0, 0.01); else entity.push(-0.01, 0, 0); }
+                    case WEST -> { if (z > centerZ) entity.push(0, 0, -0.01); else entity.push(-0.01, 0, 0); }
+                    default -> { if (x > centerX) entity.push(0, 0, -0.01); else entity.push(0.01, 0, 0); }
+                }
+            }
+            super.stepOn(level, pos, state, entity);
         }
     }
 }

@@ -24,6 +24,11 @@ public final class MachineScreen extends AbstractContainerScreen<ModMachines.Mac
     @Override public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         graphics.blit(RenderPipelines.GUI_TEXTURED, background, leftPos, topPos,
                 0, 0, imageWidth, imageHeight, 256, 256);
+        if (menu.isCrafting()) {
+            int arrowU = menu.kind() == ModMachines.Kind.DECANTER ? 176 : 8;
+            graphics.blit(RenderPipelines.GUI_TEXTURED, background, leftPos + 102, topPos + 41,
+                    arrowU, 0, 8, menu.scaledProgress(), 256, 256);
+        }
         super.extractContents(graphics, mouseX, mouseY, partialTick);
     }
 
